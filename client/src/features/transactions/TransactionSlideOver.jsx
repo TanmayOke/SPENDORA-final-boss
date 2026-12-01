@@ -40,13 +40,17 @@ const CATEGORY_ICONS = {
 
 function getDefaultFormState(editingTx) {
   if (editingTx) {
+    const rawNote = editingTx.note || '';
+    const [splitTitle, ...rest] = rawNote.includes(' — ')
+      ? rawNote.split(' — ')
+      : [editingTx.title || rawNote, ''];
     return {
       type: editingTx.type,
       amount: String(editingTx.amount),
-      title: editingTx.title || '',
-      note: editingTx.note || '',
+      title: editingTx.title || splitTitle || '',
+      note: rest.length ? rest.join(' — ') : editingTx.title ? rawNote : '',
       category: editingTx.category || 'Food',
-      date: editingTx.date ? editingTx.date.slice(0, 16) : '2026-11-28T20:00',
+      date: editingTx.date ? new Date(editingTx.date).toISOString().slice(0, 16) : new Date().toISOString().slice(0, 16),
       paymentMethod: editingTx.paymentMethod || PAYMENT_METHODS[0],
     };
   }
@@ -56,7 +60,7 @@ function getDefaultFormState(editingTx) {
     title: '',
     note: '',
     category: 'Food',
-    date: '2026-11-28T21:30',
+    date: new Date().toISOString().slice(0, 16),
     paymentMethod: PAYMENT_METHODS[0],
   };
 }
@@ -126,17 +130,19 @@ export default function TransactionSlideOver({
       return;
     }
 
+    const combinedNote =
+      form.title.trim() && form.note.trim() && form.note.trim() !== form.title.trim()
+        ? `${form.title.trim()} — ${form.note.trim()}`
+        : form.title.trim() || form.note.trim();
+
     onSave({
       ...(editingTx || {}),
-      _id: editingTx?._id || `tx-${Date.now()}`,
       type: form.type,
       amount: Math.round(parsedAmount * 100) / 100,
       category: form.category,
-      title: form.title.trim() || form.note.trim(),
-      note: form.note.trim() || form.title.trim(),
-      date: form.date,
+      note: combinedNote,
+      date: new Date(form.date).toISOString(),
       paymentMethod: form.paymentMethod,
-      paymentMeta: editingTx?.paymentMeta || 'Verified Entry',
     });
   };
 

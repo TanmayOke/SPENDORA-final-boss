@@ -8,6 +8,7 @@ const initialState = {
   sidebarCollapsed: false,
   mobileDrawerOpen: false,
   addTransactionModalOpen: false,
+  toasts: [],
 };
 
 const uiSlice = createSlice({
@@ -32,6 +33,17 @@ const uiSlice = createSlice({
     setAddTransactionModalOpen(state, action) {
       state.addTransactionModalOpen = action.payload;
     },
+    addToast(state, action) {
+      const { id, type = 'info', message } = action.payload;
+      state.toasts.push({
+        id: id || `toast-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        type,
+        message,
+      });
+    },
+    removeToast(state, action) {
+      state.toasts = state.toasts.filter((t) => t.id !== action.payload);
+    },
   },
 });
 
@@ -41,6 +53,8 @@ export const {
   toggleSidebar,
   setMobileDrawerOpen,
   setAddTransactionModalOpen,
+  addToast,
+  removeToast,
 } = uiSlice.actions;
 
 export default uiSlice.reducer;

@@ -1,14 +1,17 @@
-import { useLocation, Link } from 'react-router-dom';
+import { useLocation, Link, useNavigate } from 'react-router-dom';
+import { useDispatch } from 'react-redux';
 import {
   ChevronRight,
   ChevronLeft,
   Calendar,
   Plus,
   Bell,
-  User,
+  LogOut,
   BarChart3,
 } from 'lucide-react';
 import { formatMonthLabel, formatMonthShort } from '../../utils/formatters';
+import { logoutUser } from '../../features/auth/authSlice';
+import { addToast } from '../../features/ui/uiSlice';
 
 const ROUTE_TITLES = {
   '/': 'Overview',
@@ -24,8 +27,16 @@ export default function TopBar({
   onAddTransaction,
   sidebarCollapsed,
 }) {
+  const dispatch = useDispatch();
+  const navigate = useNavigate();
   const { pathname } = useLocation();
   const pageTitle = ROUTE_TITLES[pathname] || 'Overview';
+
+  const handleMobileLogout = async () => {
+    await dispatch(logoutUser());
+    dispatch(addToast({ type: 'info', message: 'Signed out of Spendora.' }));
+    navigate('/auth', { replace: true });
+  };
 
   return (
     <>
@@ -129,13 +140,15 @@ export default function TopBar({
             <Bell className="w-5 h-5" />
             <span className="absolute top-2.5 right-2.5 w-2 h-2 rounded-full bg-primary ring-2 ring-surface" />
           </button>
-          <Link
-            to="/auth"
-            aria-label="Account"
-            className="w-8 h-8 rounded-full bg-primary-container flex items-center justify-center text-on-primary-container shadow-emerald-glow"
+          <button
+            type="button"
+            onClick={handleMobileLogout}
+            aria-label="Sign out"
+            title="Sign out"
+            className="w-8 h-8 rounded-full bg-surface-container border border-white/10 flex items-center justify-center text-on-surface-variant hover:text-rose transition-colors"
           >
-            <User className="w-4 h-4" />
-          </Link>
+            <LogOut className="w-4 h-4" />
+          </button>
         </div>
       </header>
     </>

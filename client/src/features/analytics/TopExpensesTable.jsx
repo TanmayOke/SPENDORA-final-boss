@@ -42,7 +42,12 @@ export default function TopExpensesTable({ items = [] }) {
       </div>
 
       <div className="overflow-x-auto">
-        <table className="w-full text-left min-w-[540px]">
+        {items.length === 0 ? (
+          <p className="text-body-md text-on-surface-variant py-6 text-center">
+            No expenses recorded for this month yet.
+          </p>
+        ) : (
+          <table className="w-full text-left min-w-[540px]">
           <thead>
             <tr className="text-on-surface-variant font-heading text-label-sm border-b border-surface-container-highest">
               <th className="py-2.5 font-medium">Recipient / Context</th>

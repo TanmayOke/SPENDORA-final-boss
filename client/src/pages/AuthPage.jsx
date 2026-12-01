@@ -1,32 +1,74 @@
-import { Link } from 'react-router-dom';
-import { ArrowLeft, ShieldCheck } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { useDispatch, useSelector } from 'react-redux';
+import { useLocation, useNavigate } from 'react-router-dom';
+import AuthBrandShowcase from '../features/auth/AuthBrandShowcase';
+import AuthFormPanel from '../features/auth/AuthFormPanel';
+import {
+  clearAuthError,
+  loginUser,
+  registerUser,
+} from '../features/auth/authSlice';
+import { addToast } from '../features/ui/uiSlice';
 
 export default function AuthPage() {
+  const dispatch = useDispatch();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const { isAuthenticated, loading, error } = useSelector((state) => state.auth);
+  const [mode, setMode] = useState('login');
+
+  const redirectTo = location.state?.from?.pathname || '/';
+
+  useEffect(() => {
+    if (isAuthenticated) {
+      navigate(redirectTo, { replace: true });
+    }
+  }, [isAuthenticated, navigate, redirectTo]);
+
+  const handleModeChange = (nextMode) => {
+    dispatch(clearAuthError());
+    setMode(nextMode);
+  };
+
+  const handleSubmitAuth = async ({ mode: authMode, name, email, password }) => {
+    const action =
+      authMode === 'register'
+        ? registerUser({ name, email, password })
+        : loginUser({ email, password });
+
+    const result = await dispatch(action);
+    if (registerUser.fulfilled.match(result) || loginUser.fulfilled.match(result)) {
+      dispatch(
+        addToast({
+          type: 'success',
+          message:
+            authMode === 'register'
+              ? `Account created! Welcome, ${result.payload.name}.`
+              : `Signed in as ${result.payload.email}`,
+        })
+      );
+      navigate(redirectTo, { replace: true });
+    } else {
+      dispatch(
+        addToast({
+          type: 'error',
+          message: result.payload || 'Authentication failed',
+        })
+      );
+    }
+  };
+
   return (
-    <div className="min-h-screen bg-surface-container-lowest text-on-surface flex items-center justify-center p-6">
-      <div className="w-full max-w-md rounded-lg bg-surface-container border border-white/[0.08] shadow-card p-6 flex flex-col gap-4">
-        <div className="flex items-center gap-2.5">
-          <div className="w-9 h-9 rounded-md bg-emerald/15 text-primary flex items-center justify-center">
-            <ShieldCheck className="w-5 h-5" />
-          </div>
-          <div>
-            <h1 className="font-heading text-headline-md text-on-surface">
-              Spendora Sign In / Register
-            </h1>
-            <p className="text-label-sm font-heading text-secondary">Scheduled: Phase 7 &amp; 8</p>
-          </div>
-        </div>
-        <p className="text-body-md text-on-surface-variant">
-          The split-screen authentication page with Login/Register toggle and httpOnly JWT cookie integration will be implemented in Phases 7 and 8.
-        </p>
-        <Link
-          to="/"
-          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-md bg-primary-container hover:bg-emerald-bright text-on-primary-container font-heading text-label-md transition-colors"
-        >
-          <ArrowLeft className="w-4 h-4" />
-          <span>Back to Dashboard</span>
-        </Link>
-      </div>
-    </div>
+    <main className="min-h-screen w-full flex flex-col lg:flex-row bg-surface-container-lowest text-on-surface overflow-x-hidden">
+      <AuthBrandShowcase />
+      <AuthFormPanel
+        mode={mode}
+        onModeChange={handleModeChange}
+        loading={loading}
+        serverError={error}
+        onSubmitAuth={handleSubmitAuth}
+        onInfoToast={(message) => dispatch(addToast({ type: 'info', message }))}
+      />
+    </main>
   );
 }

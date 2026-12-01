@@ -7,6 +7,10 @@ import {
   Home,
   Wifi,
   ShoppingBag,
+  HeartPulse,
+  GraduationCap,
+  Film,
+  Layers,
   ChevronRight,
 } from 'lucide-react';
 import { formatINR } from '../../utils/formatters';
@@ -42,7 +46,40 @@ const CATEGORY_META = {
     iconBg: 'bg-surface-container-highest text-on-surface-variant',
     chip: 'bg-surface-container-high text-on-surface-variant',
   },
+  Health: {
+    icon: HeartPulse,
+    iconBg: 'bg-primary/10 text-primary',
+    chip: 'bg-primary/15 text-primary',
+  },
+  Education: {
+    icon: GraduationCap,
+    iconBg: 'bg-secondary-container/25 text-secondary',
+    chip: 'bg-secondary-container/30 text-secondary',
+  },
+  Entertainment: {
+    icon: Film,
+    iconBg: 'bg-tertiary-container/15 text-tertiary',
+    chip: 'bg-tertiary-container/15 text-tertiary',
+  },
+  Other: {
+    icon: Layers,
+    iconBg: 'bg-surface-container-highest text-on-surface-variant',
+    chip: 'bg-surface-container-high text-on-surface-variant',
+  },
 };
+
+function formatTxDate(tx) {
+  if (tx.dateLabel) return tx.dateLabel;
+  if (!tx.date) return '';
+  const dt = new Date(tx.date);
+  if (Number.isNaN(dt.getTime())) return '';
+  return dt.toLocaleDateString('en-IN', {
+    day: '2-digit',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
 
 export default function RecentTransactions({ transactions = [], totalCount = 0 }) {
   return (
@@ -93,14 +130,15 @@ export default function RecentTransactions({ transactions = [], totalCount = 0 }
                 <div className="flex flex-col min-w-0">
                   <div className="flex items-center gap-2">
                     <span className="font-heading text-label-md text-on-surface font-semibold truncate">
-                      {tx.title}
+                      {tx.title || tx.note || tx.category}
                     </span>
                     <span className={`px-1.5 py-0.5 rounded text-[10px] font-heading ${meta.chip}`}>
                       {chipLabel}
                     </span>
                   </div>
                   <span className="font-body text-label-sm text-on-surface-variant truncate">
-                    {tx.note} • {tx.paymentMethod}
+                    {tx.note ? `${tx.note} • ` : ''}
+                    {tx.paymentMethod}
                   </span>
                 </div>
               </div>
@@ -114,7 +152,7 @@ export default function RecentTransactions({ transactions = [], totalCount = 0 }
                   {formatINR(isIncome ? tx.amount : -tx.amount, { decimals: 2, signed: true })}
                 </span>
                 <span className="text-[11px] text-on-surface-variant font-heading">
-                  {tx.dateLabel}
+                  {formatTxDate(tx)}
                 </span>
               </div>
             </div>

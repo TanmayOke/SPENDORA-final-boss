@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { formatINR } from '../../utils/formatters';
 
@@ -55,30 +56,44 @@ export default function BudgetProgress({ budgets }) {
       </p>
 
       <div className="flex flex-col gap-3.5 mt-1">
-        {items.map((item) => {
-          const status = getBudgetStatus(item.spent, item.limit);
-          return (
-            <div key={item.category} className="flex flex-col gap-1.5">
-              <div className="flex justify-between items-center gap-2 text-label-sm font-heading">
-                <span className="text-on-surface font-medium truncate">{item.category}</span>
-                <div className="flex items-center gap-2 shrink-0">
-                  <span className={`text-[11px] px-1.5 py-0.5 rounded font-semibold ${status.pillClass}`}>
-                    {status.label}
-                  </span>
-                  <span className={`tabular-nums ${status.amountClass}`}>
-                    {formatINR(item.spent)} / {formatINR(item.limit)}
-                  </span>
+        {items.length === 0 ? (
+          <div className="rounded-lg bg-surface-container-low border border-white/[0.06] p-4 flex items-center justify-between gap-3">
+            <span className="font-body text-label-sm text-on-surface-variant">
+              No monthly category budgets set yet.
+            </span>
+            <Link
+              to="/budgets"
+              className="font-heading text-label-sm text-primary hover:underline shrink-0"
+            >
+              Set budgets →
+            </Link>
+          </div>
+        ) : (
+          items.map((item) => {
+            const status = getBudgetStatus(item.spent, item.limit);
+            return (
+              <div key={item.category} className="flex flex-col gap-1.5">
+                <div className="flex justify-between items-center gap-2 text-label-sm font-heading">
+                  <span className="text-on-surface font-medium truncate">{item.category}</span>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <span className={`text-[11px] px-1.5 py-0.5 rounded font-semibold ${status.pillClass}`}>
+                      {status.label}
+                    </span>
+                    <span className={`tabular-nums ${status.amountClass}`}>
+                      {formatINR(item.spent)} / {formatINR(item.limit)}
+                    </span>
+                  </div>
+                </div>
+                <div className="w-full h-2 rounded-full bg-surface-container-high overflow-hidden">
+                  <div
+                    className={`h-full rounded-full transition-all duration-500 ${status.barClass}`}
+                    style={{ width: `${status.widthPct}%` }}
+                  />
                 </div>
               </div>
-              <div className="w-full h-2 rounded-full bg-surface-container-high overflow-hidden">
-                <div
-                  className={`h-full rounded-full transition-all duration-500 ${status.barClass}`}
-                  style={{ width: `${status.widthPct}%` }}
-                />
-              </div>
-            </div>
-          );
-        })}
+            );
+          })
+        )}
       </div>
     </motion.section>
   );

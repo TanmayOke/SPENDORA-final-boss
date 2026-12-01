@@ -1,38 +1,33 @@
 # Spendora — Build Checkpoint (`CHECKPOINT.md`)
 
 ## Current Status
-- **Last Completed Phase:** Phase 5 — Analytics UI (mock data)
-- **Next Phase:** Phase 6 — AI Insights UI (mock data)
+- **Last Completed Phase:** Phase 10 — Budgets and Goals backend
+- **Next Phase:** Phase 11 — Analytics backend
 - **Date:** 2026-12-01
 
-## Completed in Phase 0
-- Organized Stitch exports into `design/` (`DESIGN.md`, desktop & mobile dashboard, transactions, budgets, analytics, ai-insights, auth).
-- Created `AGENTS.md`, `CHECKPOINT.md`, and `.gitignore`.
-- Initialized Git repository and committed `phase-0-done`.
+## Completed in Phase 0–9
+- Phase 0: `design/` Stitch exports, `AGENTS.md`, `CHECKPOINT.md`, `.gitignore`, initial commit (`phase-0-done`).
+- Phase 1: `server/` & `client/` scaffolds, Tailwind design tokens, and responsive App Shell.
+- Phase 2–7: UI for Dashboard, Transactions, Budgets & Goals, Analytics, AI Insights, and Auth.
+- Phase 8: Auth backend (`User`, `bcrypt`, `httpOnly` JWT cookie, Zod, rate limiting, `/api/auth/*`) and client session restore.
+- Phase 9: `Transaction` model, CRUD + filter/pagination routes, `GET /api/dashboard/summary`, and Redux optimistic wiring for Dashboard & Transactions.
 
-## Completed in Phase 1
-- Scaffolded `server/` (Express, Mongoose, dotenv, cors with credentials, cookie-parser, helmet, `GET /api/health`, 404 + global error handler, `.env.example`).
-- Scaffolded `client/` (Vite React JS, Tailwind CSS with `design/DESIGN.md` tokens, React Router, Redux Toolkit, Recharts, Framer Motion, Axios, Lucide icons) and built the responsive App Shell.
+## Completed in Phase 10
+- **Backend (`server/`)**:
+  - Created `Budget` model (`server/src/models/Budget.js`) with unique compound index `{ user: 1, category: 1, month: 1 }`.
+  - Created `Goal` model (`server/src/models/Goal.js`).
+  - Added Zod schemas (`server/src/validators/budgetGoalValidators.js`) for budgets, goals, and goal contributions.
+  - Added `computeMonthlyBudgets` (`server/src/utils/budgetMetrics.js`) aggregating real monthly expenses per category from `Transaction` and computing `pct` + `status` (`ok` / `near` / `over`).
+  - Implemented `budgetController.js` & `routes/budgets.js` (`GET /api/budgets`, `POST`, `PUT /:id`, `DELETE /:id`) and `goalController.js` & `routes/goals.js` (`GET /api/goals`, `POST`, `PUT /:id`, `PATCH /:id/contribute`, `DELETE /:id`), all user-scoped via `requireAuth`.
+  - Updated `dashboardController.js` (`GET /api/dashboard/summary`) to include live `budgets` computed via `computeMonthlyBudgets`.
+- **Frontend (`client/`)**:
+  - Created `client/src/features/budgets/budgetsSlice.js` and registered it in `store.js`.
+  - Updated `dashboardSlice.js` to invalidate summary cache when budgets change.
+  - Wired `BudgetsPage.jsx` and Dashboard `BudgetProgress` (`DashboardPage.jsx`) to live API data with loading skeletons, empty states, error retry banners, and toast notifications.
 
-## Completed in Phase 2
-- Built Dashboard UI (`StatCard`, `TrendBars`, `SpendingDonut`, `RecentTransactions`, `BudgetProgress`, `AIInsightCard`, `DashboardSkeleton`, `DashboardEmptyState`) under `client/src/features/dashboard/`.
-
-## Completed in Phase 3
-- Built Transactions UI (`TransactionsSummaryRibbon`, `TransactionsFilterBar`, `TransactionsLedger`, `TransactionSlideOver`, `DeleteConfirmModal`, `TransactionsEmptyState`) under `client/src/features/transactions/` and wired `TransactionsPage.jsx`.
-
-## Completed in Phase 4
-- Built Budgets & Goals UI (`BudgetSummaryBar`, `BudgetCard`, `GoalCard`, `BudgetModal`, `GoalModal`, `ContributeModal`) under `client/src/features/budgets/` and wired `BudgetsPage.jsx`.
-
-## Completed in Phase 5
-- Built Analytics UI (`design/analytics.html`) under `client/src/features/analytics/` and wired `client/src/pages/AnalyticsPage.jsx` with mock data:
-  - `mockAnalyticsData.js` — range-aware trend series (`30d`, `3m`, `6m`, `ytd`), KPI summaries, category rankings, MoM comparison deltas, Top 5 Expenses, and 30-day heatmap dataset.
-  - `SpendingTrendArea.jsx` — Recharts dual-series `AreaChart` (`Net Inflow` vs. `Total Expenses`) with custom Obsidian tooltip and baseline SIP reference line.
-  - `DailySpendingHeatmap.jsx` — custom 7-column Mon–Sun calendar heatmap with interactive day selection, callout bar, and intensity legend.
-  - `TopExpensesTable.jsx` — Top 5 Expenses table with category pills, payment channels, tabular INR amounts, and burn share percentages.
-  - `CategoryRankingBars.jsx` & `MonthOverMonthCard.jsx` — ranked category distribution bars and October-vs-November velocity drift comparison.
-
-## Verified in Phase 5
-- `npm run build --prefix client` passed (`vite build`, 2474 modules, 0 errors).
+## Verified in Phase 10
+- `npm run build --prefix client` passed (`vite build`, 2544 modules, 0 errors).
+- Express server verified on `http://localhost:5000`: `GET /api/budgets` and `GET /api/goals` enforce `requireAuth` (`401` unauthenticated).
 
 ## Next Steps
-- Phase 6: Build AI Insights UI (`design/ai-insights.html`) under `client/src/features/ai/` with gradient hero + Generate button, 4 insight cards with action chips, Ask Spendora chat (prompt chips, user/AI bubbles, typing indicator, input), and skeleton loading state.
+- Phase 11: Implement `GET /api/analytics/trends` and `GET /api/analytics/categories` aggregation pipelines and wire `AnalyticsPage.jsx` with loading and empty states.

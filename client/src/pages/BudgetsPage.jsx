@@ -1,20 +1,26 @@
-import { useMemo, useState } from 'react';
-import { useSelector } from 'react-redux';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useDispatch, useSelector } from 'react-redux';
 import { motion } from 'framer-motion';
 import {
   Sparkles,
   PieChart,
   Flag,
   PlusCircle,
-  Wand2,
-  Check,
-  BrainCircuit,
+  AlertCircle,
+  RefreshCw,
 } from 'lucide-react';
 import { formatINR, formatMonthLabel } from '../utils/formatters';
+import { addToast } from '../features/ui/uiSlice';
 import {
-  INITIAL_MOCK_BUDGETS,
-  INITIAL_MOCK_GOALS,
-} from '../features/budgets/mockBudgetsData';
+  contributeGoal,
+  createBudget,
+  createGoal,
+  deleteBudget,
+  deleteGoal,
+  fetchBudgets,
+  fetchGoals,
+  updateBudget,
+} from '../features/budgets/budgetsSlice';
 import BudgetSummaryBar from '../features/budgets/BudgetSummaryBar';
 import BudgetCard from '../features/budgets/BudgetCard';
 import GoalCard from '../features/budgets/GoalCard';
@@ -30,25 +36,48 @@ const QUICK_TEMPLATES = [
   { category: 'Other', label: '+ Weekend Buffer (₹10k)', limit: 10000 },
 ];
 
-export default function BudgetsPage() {
-  const selectedMonth = useSelector((state) => state.ui.selectedMonth);
-  const [activeTab, setActiveTab] = useState('budgets');
-  const [budgets, setBudgets] = useState(INITIAL_MOCK_BUDGETS);
-  const [goals, setGoals] = useState(INITIAL_MOCK_GOALS);
-  const [sortBy, setSortBy] = useState('velocity');
-  const [sweepApplied, setSweepApplied] = useState(false);
+function BudgetsSkeleton() {
+  return (
+    <div className="flex flex-col gap-6 animate-pulse" aria-busy="true" aria-label="Loading budgets">
+      <div className="h-36 rounded-2xl bg-surface-container border border-white/[0.06]" />
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
+        {Array.from({ length: 3 }).map((_, idx) => (
+          <div key={idx} className="h-52 rounded-2xl bg-surface-container border border-white/[0.06]" />
+        ))}
+      </div>
+    </div>
+  );
+}
 
-  // Modal states
+export default function BudgetsPage() {
+  const dispatch = useDispatch();
+  const selectedMonth = useSelector((state) => state.ui.selectedMonth);
+  const { budgets, goals, budgetsLoading, goalsLoading, error } = useSelector(
+    (state) => state.budgets
+  );
+
+  const [activeTab, setActiveTab] = useState('budgets');
+  const [sortBy, setSortBy] = useState('velocity');
+
   const [budgetModalOpen, setBudgetModalOpen] = useState(false);
   const [editingBudget, setEditingBudget] = useState(null);
   const [budgetPrefill, setBudgetPrefill] = useState(null);
   const [goalModalOpen, setGoalModalOpen] = useState(false);
   const [contributingGoal, setContributingGoal] = useState(null);
 
+  const loadData = useCallback(() => {
+    dispatch(fetchBudgets(selectedMonth));
+    dispatch(fetchGoals());
+  }, [dispatch, selectedMonth]);
+
+  useEffect(() => {
+    loadData();
+  }, [loadData]);
+
   const sortedBudgets = useMemo(() => {
     const copy = [...budgets];
     if (sortBy === 'alpha') {
-      copy.sort((a, b) => (a.title || a.category).localeCompare(b.title || b.category));
+      copy.sort((a, b) => a.category.localeCompare(b.category));
     } else if (sortBy === 'limit') {
       copy.sort((a, b) => b.limit - a.limit);
     } else {
@@ -62,53 +91,75 @@ export default function BudgetsPage() {
     [goals]
   );
 
-  const handleSaveBudget = (payload) => {
-    setBudgets((prev) => {
-      const idx = prev.findIndex((b) => b._id === payload._id || b.category === payload.category);
-      if (idx >= 0) {
-        return prev.map((b, i) => (i === idx ? { ...b, limit: payload.limit } : b));
-      }
-      return [
-        ...prev,
-        {
-          _id: `b-${Date.now()}`,
-          category: payload.category,
-          title: payload.category,
-          subtitle: `${payload.category} monthly cap`,
-          spent: 0,
-          limit: payload.limit,
-          insight: 'New spending ceiling active',
-          footerNote: 'Custom monthly limit',
-        },
-      ];
-    });
+  const handleSaveBudget = async (payload) => {
     setBudgetModalOpen(false);
     setEditingBudget(null);
     setBudgetPrefill(null);
+
+    if (payload._id) {
+      const res = await dispatch(updateBudget({ id: payload._id, limit: payload.limit }));
+      if (updateBudget.fulfilled.match(res)) {
+        dispatch(addToast({ type: 'success', message: `${payload.category} budget updated.` }));
+      } else {
+        dispatch(addToast({ type: 'error', message: res.payload || 'Failed to update budget.' }));
+      }
+    } else {
+      const res = await dispatch(
+        createBudget({ category: payload.category, month: selectedMonth, limit: payload.limit })
+      );
+      if (createBudget.fulfilled.match(res)) {
+        dispatch(addToast({ type: 'success', message: `${payload.category} budget created.` }));
+      } else {
+        dispatch(addToast({ type: 'error', message: res.payload || 'Failed to create budget.' }));
+      }
+    }
   };
 
-  const handleSaveGoal = (newGoal) => {
-    setGoals((prev) => [newGoal, ...prev]);
+  const handleDeleteBudget = async (id) => {
+    const res = await dispatch(deleteBudget(id));
+    if (deleteBudget.fulfilled.match(res)) {
+      dispatch(addToast({ type: 'success', message: 'Budget removed.' }));
+    } else {
+      dispatch(addToast({ type: 'error', message: res.payload || 'Failed to delete budget.' }));
+    }
+  };
+
+  const handleSaveGoal = async (newGoal) => {
     setGoalModalOpen(false);
+    const res = await dispatch(
+      createGoal({
+        title: newGoal.title,
+        targetAmount: newGoal.targetAmount,
+        savedAmount: newGoal.savedAmount,
+        deadline: newGoal.deadline,
+      })
+    );
+    if (createGoal.fulfilled.match(res)) {
+      dispatch(addToast({ type: 'success', message: `Goal "${newGoal.title}" created.` }));
+    } else {
+      dispatch(addToast({ type: 'error', message: res.payload || 'Failed to create goal.' }));
+    }
   };
 
-  const handleContributeGoal = (goalId, amount) => {
-    setGoals((prev) =>
-      prev.map((g) =>
-        g._id === goalId ? { ...g, savedAmount: g.savedAmount + amount } : g
-      )
-    );
+  const handleDeleteGoal = async (id) => {
+    const res = await dispatch(deleteGoal(id));
+    if (deleteGoal.fulfilled.match(res)) {
+      dispatch(addToast({ type: 'success', message: 'Goal removed.' }));
+    } else {
+      dispatch(addToast({ type: 'error', message: res.payload || 'Failed to delete goal.' }));
+    }
+  };
+
+  const handleContributeGoal = async (goalId, amount) => {
     setContributingGoal(null);
-  };
-
-  const handleApplySweep = () => {
-    if (sweepApplied) return;
-    setSweepApplied(true);
-    setGoals((prev) =>
-      prev.map((g) =>
-        g._id === 'g-kyoto' ? { ...g, savedAmount: g.savedAmount + 18000 } : g
-      )
-    );
+    const res = await dispatch(contributeGoal({ id: goalId, amount }));
+    if (contributeGoal.fulfilled.match(res)) {
+      dispatch(
+        addToast({ type: 'success', message: `Added ${formatINR(amount)} toward goal!` })
+      );
+    } else {
+      dispatch(addToast({ type: 'error', message: res.payload || 'Failed to contribute.' }));
+    }
   };
 
   return (
@@ -124,7 +175,7 @@ export default function BudgetsPage() {
           <div className="flex items-center gap-2 flex-wrap">
             <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-secondary-container/25 text-secondary text-label-sm font-heading">
               <Sparkles className="w-3.5 h-3.5" />
-              <span>Spendora Sentinel Engine</span>
+              <span>Spendora Threshold Engine</span>
             </span>
             <span className="text-on-surface-variant font-heading text-label-sm">
               • {formatMonthLabel(selectedMonth)} cycle
@@ -134,7 +185,7 @@ export default function BudgetsPage() {
             Budgets &amp; Financial Goals
           </h1>
           <p className="font-body text-body-md text-on-surface-variant">
-            Proactive spending ceilings and targeted wealth milestones for {formatMonthLabel(selectedMonth)}.
+            Monthly spending ceilings computed live from your expenses, plus savings goal milestones.
           </p>
         </div>
 
@@ -201,159 +252,135 @@ export default function BudgetsPage() {
         </div>
       </div>
 
-      {/* Autonomous Liquidity Advisory Strip */}
-      <div className="relative overflow-hidden rounded-2xl bg-surface-container-low border border-white/[0.07] p-4 lg:p-5 shadow-card">
-        <div className="absolute right-0 top-0 bottom-0 w-72 bg-gradient-to-l from-secondary/10 to-transparent pointer-events-none" />
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 relative z-10">
-          <div className="flex items-start md:items-center gap-3.5">
-            <div className="w-10 h-10 rounded-xl bg-secondary-container/30 flex items-center justify-center text-secondary shrink-0">
-              <BrainCircuit className="w-5 h-5" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2 flex-wrap">
-                <span className="font-heading text-label-md text-on-surface font-semibold">
-                  Autonomous Liquidity Advisory
-                </span>
-                <span className="px-2 py-0.5 rounded-full bg-secondary/15 text-secondary text-label-sm font-heading">
-                  99.4% Confidence
-                </span>
-              </div>
-              <p className="font-body text-body-md text-on-surface-variant mt-0.5">
-                Surplus pacing detected. Capping weekend dining by ₹2,800 unlocks an accelerated{' '}
-                <strong className="text-on-surface">₹18,000</strong> sweep into your{' '}
-                <strong className="text-on-surface">Kyoto &amp; Tokyo Autumn Trip</strong> fund.
-              </p>
-            </div>
+      {error && (
+        <div
+          role="alert"
+          className="rounded-xl bg-rose/10 border border-rose/30 p-4 flex flex-wrap items-center justify-between gap-3"
+        >
+          <div className="flex items-center gap-2.5 text-rose">
+            <AlertCircle className="w-5 h-5 shrink-0" />
+            <span className="font-body text-body-md">{error}</span>
           </div>
-
           <button
             type="button"
-            onClick={handleApplySweep}
-            disabled={sweepApplied}
-            className={`px-4 py-2 rounded-xl font-heading text-label-md transition-colors inline-flex items-center gap-1.5 shrink-0 ${
-              sweepApplied
-                ? 'bg-primary/15 text-primary border border-primary/25'
-                : 'bg-secondary-container/40 hover:bg-secondary-container/70 text-secondary'
-            }`}
+            onClick={loadData}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-container text-on-surface font-heading text-label-sm hover:bg-surface-container-high"
           >
-            {sweepApplied ? (
-              <>
-                <Check className="w-4 h-4" />
-                <span>₹18,000 Swept to Kyoto Goal</span>
-              </>
-            ) : (
-              <>
-                <Wand2 className="w-4 h-4" />
-                <span>Apply Recommended Sweep</span>
-              </>
-            )}
+            <RefreshCw className="w-3.5 h-3.5" />
+            <span>Retry</span>
           </button>
         </div>
-      </div>
+      )}
 
       {/* TAB 1: BUDGETS */}
       {activeTab === 'budgets' ? (
-        <div className="flex flex-col gap-6">
-          <BudgetSummaryBar budgets={budgets} />
+        budgetsLoading && budgets.length === 0 ? (
+          <BudgetsSkeleton />
+        ) : (
+          <div className="flex flex-col gap-6">
+            <BudgetSummaryBar budgets={budgets} />
 
-          <div className="flex flex-col gap-4">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <h2 className="font-heading text-headline-md font-bold text-on-surface tracking-tight">
-                Category Limits &amp; Drift Monitoring
-              </h2>
+            <div className="flex flex-col gap-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <h2 className="font-heading text-headline-md font-bold text-on-surface tracking-tight">
+                  Category Limits &amp; Drift Monitoring
+                </h2>
 
-              <div className="flex items-center gap-2 text-on-surface-variant font-heading text-label-sm">
-                <label htmlFor="budget-sort">Sort by:</label>
-                <select
-                  id="budget-sort"
-                  value={sortBy}
-                  onChange={(e) => setSortBy(e.target.value)}
-                  className="bg-surface-container-low border border-white/[0.07] text-on-surface px-3 py-1.5 rounded-lg text-label-sm font-heading focus:outline-none focus:border-emerald cursor-pointer"
-                >
-                  <option value="velocity">Highest Burn Velocity</option>
-                  <option value="alpha">Alphabetical</option>
-                  <option value="limit">Largest Allocation</option>
-                </select>
-              </div>
-            </div>
-
-            {sortedBudgets.length === 0 ? (
-              <div className="rounded-2xl bg-surface-container border border-white/[0.07] p-8 text-center flex flex-col items-center gap-3">
-                <p className="font-heading text-headline-md text-on-surface">
-                  No category budgets configured yet
-                </p>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setEditingBudget(null);
-                    setBudgetPrefill(null);
-                    setBudgetModalOpen(true);
-                  }}
-                  className="px-4 py-2 rounded-xl bg-primary-container text-on-primary-container font-heading text-label-md font-semibold"
-                >
-                  + Add Budget
-                </button>
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
-                {sortedBudgets.map((budget, idx) => (
-                  <BudgetCard
-                    key={budget._id}
-                    budget={budget}
-                    index={idx}
-                    onAdjust={(b) => {
-                      setEditingBudget(b);
-                      setBudgetPrefill(null);
-                      setBudgetModalOpen(true);
-                    }}
-                    onDelete={(id) =>
-                      setBudgets((prev) => prev.filter((item) => item._id !== id))
-                    }
-                  />
-                ))}
-              </div>
-            )}
-
-            {/* Quick Template Strip */}
-            <div className="p-5 rounded-2xl bg-surface-container-low/75 border border-dashed border-outline-variant/40 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-              <div className="flex items-center gap-3.5">
-                <div className="w-11 h-11 rounded-xl bg-surface-container-high flex items-center justify-center text-primary shrink-0">
-                  <PlusCircle className="w-6 h-6" />
+                <div className="flex items-center gap-2 text-on-surface-variant font-heading text-label-sm">
+                  <label htmlFor="budget-sort">Sort by:</label>
+                  <select
+                    id="budget-sort"
+                    value={sortBy}
+                    onChange={(e) => setSortBy(e.target.value)}
+                    className="bg-surface-container-low border border-white/[0.07] text-on-surface px-3 py-1.5 rounded-lg text-label-sm font-heading focus:outline-none focus:border-emerald cursor-pointer"
+                  >
+                    <option value="velocity">Highest Burn Velocity</option>
+                    <option value="alpha">Alphabetical</option>
+                    <option value="limit">Largest Allocation</option>
+                  </select>
                 </div>
-                <div>
-                  <h3 className="font-heading text-[16px] text-on-surface font-semibold">
-                    Create New Category Spending Ceiling
-                  </h3>
-                  <p className="font-body text-body-md text-on-surface-variant">
-                    Set micro-caps to prevent leakage in emerging expense categories.
+              </div>
+
+              {sortedBudgets.length === 0 ? (
+                <div className="rounded-2xl bg-surface-container border border-white/[0.07] p-8 text-center flex flex-col items-center gap-3">
+                  <p className="font-heading text-headline-md text-on-surface">
+                    No category budgets configured for {formatMonthLabel(selectedMonth)}
                   </p>
-                </div>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="text-label-sm font-heading text-on-surface-variant">
-                  Quick templates:
-                </span>
-                {QUICK_TEMPLATES.map((tpl) => (
+                  <p className="font-body text-body-md text-on-surface-variant max-w-md">
+                    Set monthly spending limits to track real-time progress against your logged transactions.
+                  </p>
                   <button
-                    key={tpl.category}
                     type="button"
                     onClick={() => {
                       setEditingBudget(null);
-                      setBudgetPrefill({ category: tpl.category, limit: tpl.limit });
+                      setBudgetPrefill(null);
                       setBudgetModalOpen(true);
                     }}
-                    className="px-3 py-1.5 rounded-lg bg-surface-container hover:bg-surface-container-high border border-white/[0.06] text-on-surface text-label-sm font-heading transition-colors"
+                    className="px-4 py-2 rounded-xl bg-primary-container text-on-primary-container font-heading text-label-md font-semibold"
                   >
-                    {tpl.label}
+                    + Add Budget
                   </button>
-                ))}
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
+                  {sortedBudgets.map((budget, idx) => (
+                    <BudgetCard
+                      key={budget._id}
+                      budget={budget}
+                      index={idx}
+                      onAdjust={(b) => {
+                        setEditingBudget(b);
+                        setBudgetPrefill(null);
+                        setBudgetModalOpen(true);
+                      }}
+                      onDelete={handleDeleteBudget}
+                    />
+                  ))}
+                </div>
+              )}
+
+              {/* Quick Template Strip */}
+              <div className="p-5 rounded-2xl bg-surface-container-low/75 border border-dashed border-outline-variant/40 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+                <div className="flex items-center gap-3.5">
+                  <div className="w-11 h-11 rounded-xl bg-surface-container-high flex items-center justify-center text-primary shrink-0">
+                    <PlusCircle className="w-6 h-6" />
+                  </div>
+                  <div>
+                    <h3 className="font-heading text-[16px] text-on-surface font-semibold">
+                      Create New Category Spending Ceiling
+                    </h3>
+                    <p className="font-body text-body-md text-on-surface-variant">
+                      Set micro-caps to prevent leakage in emerging expense categories.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-label-sm font-heading text-on-surface-variant">
+                    Quick templates:
+                  </span>
+                  {QUICK_TEMPLATES.map((tpl) => (
+                    <button
+                      key={tpl.category}
+                      type="button"
+                      onClick={() => {
+                        setEditingBudget(null);
+                        setBudgetPrefill({ category: tpl.category, limit: tpl.limit });
+                        setBudgetModalOpen(true);
+                      }}
+                      className="px-3 py-1.5 rounded-lg bg-surface-container hover:bg-surface-container-high border border-white/[0.06] text-on-surface text-label-sm font-heading transition-colors"
+                    >
+                      {tpl.label}
+                    </button>
+                  ))}
+                </div>
               </div>
             </div>
           </div>
-        </div>
+        )
+      ) : /* TAB 2: SAVINGS GOALS */ goalsLoading && goals.length === 0 ? (
+        <BudgetsSkeleton />
       ) : (
-        /* TAB 2: SAVINGS GOALS */
         <div className="flex flex-col gap-6">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
@@ -362,7 +389,7 @@ export default function BudgetsPage() {
                   Active Savings &amp; Wealth Milestones
                 </h2>
                 <span className="px-2.5 py-0.5 rounded-full bg-secondary-container/25 text-secondary text-label-sm font-heading">
-                  {goals.length} Active Funds
+                  {goals.length} Active {goals.length === 1 ? 'Goal' : 'Goals'}
                 </span>
               </div>
               <p className="font-body text-body-md text-on-surface-variant mt-0.5">
@@ -396,9 +423,7 @@ export default function BudgetsPage() {
                   goal={goal}
                   index={idx}
                   onContribute={(g) => setContributingGoal(g)}
-                  onDelete={(id) =>
-                    setGoals((prev) => prev.filter((item) => item._id !== id))
-                  }
+                  onDelete={handleDeleteGoal}
                 />
               ))}
             </div>

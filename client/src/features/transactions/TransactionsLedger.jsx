@@ -76,11 +76,10 @@ export default function TransactionsLedger({
 }) {
   const totalPages = Math.max(1, Math.ceil(totalFiltered / pageSize));
   const startIdx = (page - 1) * pageSize;
-  const pageItems = transactions.slice(startIdx, startIdx + pageSize);
-  const groups = groupByDate(pageItems);
+  const groups = groupByDate(transactions);
 
   const rangeStart = totalFiltered === 0 ? 0 : startIdx + 1;
-  const rangeEnd = Math.min(startIdx + pageSize, totalFiltered);
+  const rangeEnd = totalFiltered === 0 ? 0 : Math.min(startIdx + transactions.length, totalFiltered);
 
   return (
     <div className="rounded-xl bg-surface-container-low border border-white/[0.06] shadow-card overflow-hidden flex flex-col">

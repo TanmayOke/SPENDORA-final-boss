@@ -1,14 +1,17 @@
-import { NavLink } from 'react-router-dom';
+import { NavLink, useNavigate } from 'react-router-dom';
+import { useDispatch, useSelector } from 'react-redux';
 import {
   LayoutGrid,
   ReceiptText,
   Target,
   BarChart3,
   Sparkles,
-  ChevronsUpDown,
+  LogOut,
   PanelLeftClose,
   PanelLeftOpen,
 } from 'lucide-react';
+import { logoutUser } from '../../features/auth/authSlice';
+import { addToast } from '../../features/ui/uiSlice';
 
 export const NAV_ITEMS = [
   { to: '/', label: 'Dashboard', icon: LayoutGrid, end: true },
@@ -42,6 +45,23 @@ function SpendoraLogoMark() {
 }
 
 export default function Sidebar({ collapsed, onToggleCollapse }) {
+  const dispatch = useDispatch();
+  const navigate = useNavigate();
+  const user = useSelector((state) => state.auth.user);
+  const displayName = user?.name || 'Aarav Mehta';
+  const initials = displayName
+    .split(' ')
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0].toUpperCase())
+    .join('');
+
+  const handleLogout = async () => {
+    await dispatch(logoutUser());
+    dispatch(addToast({ type: 'info', message: 'Signed out of Spendora.' }));
+    navigate('/auth', { replace: true });
+  };
+
   return (
     <aside
       aria-label="Primary Navigation"
@@ -145,30 +165,38 @@ export default function Sidebar({ collapsed, onToggleCollapse }) {
 
       {/* Bottom User Card */}
       <div className="p-3">
-        <NavLink
-          to="/auth"
-          title={collapsed ? 'Aarav Mehta — Account' : undefined}
-          className={`flex items-center rounded-xl bg-surface-container border border-white/[0.07] hover:bg-surface-container-high transition-colors focus:outline-none focus:ring-2 focus:ring-emerald/50 ${
+        <div
+          className={`flex items-center rounded-xl bg-surface-container border border-white/[0.07] ${
             collapsed ? 'justify-center p-2' : 'justify-between p-2.5'
           }`}
         >
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="w-8 h-8 rounded-full bg-gradient-to-br from-emerald/30 to-violet/30 border border-white/15 flex items-center justify-center text-label-sm font-heading text-on-surface shrink-0">
-              AM
+              {initials || 'AM'}
             </div>
             {!collapsed && (
               <div className="flex flex-col min-w-0">
                 <span className="font-heading text-label-md text-on-surface truncate">
-                  Aarav Mehta
+                  {displayName}
                 </span>
                 <span className="font-heading text-label-sm text-primary truncate">
-                  Pro AI Member
+                  {user?.email || 'Pro AI Member'}
                 </span>
               </div>
             )}
           </div>
-          {!collapsed && <ChevronsUpDown className="w-4 h-4 text-on-surface-variant shrink-0" />}
-        </NavLink>
+          {!collapsed && (
+            <button
+              type="button"
+              onClick={handleLogout}
+              title="Sign out"
+              aria-label="Sign out"
+              className="p-1.5 rounded-lg text-on-surface-variant hover:text-rose hover:bg-rose/10 transition-colors shrink-0 focus:outline-none focus:ring-2 focus:ring-rose/50"
+            >
+              <LogOut className="w-4 h-4" />
+            </button>
+          )}
+        </div>
       </div>
     </aside>
   );
